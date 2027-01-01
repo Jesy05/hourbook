@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { newId } from './defaults';
-import { addProfileValue, rememberEntryValues, renameValue, type ListField } from './fieldValues';
+import { addProfileValue, addValue, rememberEntryValues, renameValue, type ListField } from './fieldValues';
 import { translate, type MessageKey } from './i18n';
 import { api, type Session } from './api';
 import { clearData, clearSyncMeta, emptyData, loadData, saveData, STORAGE_KEY, validateData } from './storage';
 import { useRemoteSync, type SyncStatus } from './sync';
 import { closeTimer, elapsedSeconds, idleTimer, MIN_ENTRY_SECONDS, segmentsToEntries } from './timer';
+import { refreshInvoiceDraft } from './drafts';
 import type { AppData, Draft, Entry, Language, Profile, RedeemedEntry, TimerState } from './types';
 
 export type StopResult =
@@ -31,6 +32,8 @@ interface Store {
   updateEntry: (entry: Entry) => void;
   replaceEntry: (id: string, entries: Entry[]) => void;
   deleteEntry: (id: string) => void;
+  /** Saves imported entries in one step and brings the chosen invoice drafts up to date. Returns an undo. */
+  importEntries: (added: Entry[], updated: Entry[], draftIds: string[]) => () => void;
   timer: TimerState | undefined;
   startTimer: () => void;
   pauseTimer: () => void;
@@ -236,6 +239,30 @@ export function StoreProvider({
       replaceEntry: (id, entries) =>
         update((d) => ({ ...d, ...withEntries(d, [...d.entries.filter((x) => x.id !== id), ...entries], entries) })),
       deleteEntry: (id) => update((d) => ({ ...d, entries: d.entries.filter((x) => x.id !== id) })),
+      importEntries: (added, updated, draftIds) => {
+        update((d) => {
+          const corrected = new Map(updated.map((e) => [e.id, e]));
+          const saved = withEntries(d, [...d.entries.map((e) => corrected.get(e.id) ?? e), ...added], [...added, ...updated]);
+          const profiles = saved.profiles.map((p) => {
+            if (p.id !== profileId) return p;
+            const { list } = [...added, ...updated].reduce((acc, e) => addValue(acc.list, e.category), { list: p.categories, value: '' });
+            return list === p.categories ? p : { ...p, categories: list };
+          });
+          const owner = profiles.find((p) => p.id === profileId);
+          const drafts = d.drafts.map((x) => (owner && x.type === 'invoice' && draftIds.includes(x.id) ? refreshInvoiceDraft(x, owner, saved.entries) : x));
+          return { ...d, entries: saved.entries, profiles, drafts };
+        });
+        const before = new Map(data.entries.map((e) => [e.id, e]));
+        const addedIds = new Set(added.map((e) => e.id));
+        const updatedIds = new Set(updated.map((e) => e.id));
+        const draftsBefore = new Map(data.drafts.filter((x) => draftIds.includes(x.id)).map((x) => [x.id, x]));
+        return () =>
+          update((d) => ({
+            ...d,
+            entries: d.entries.filter((e) => !addedIds.has(e.id)).map((e) => (updatedIds.has(e.id) ? (before.get(e.id) ?? e) : e)),
+            drafts: d.drafts.map((x) => draftsBefore.get(x.id) ?? x),
+          }));
+      },
       timer: data.timers[profileId],
       startTimer: () =>
         updateTimer((tm) => ({ ...tm, runningSince: Date.now(), segments: [] })),

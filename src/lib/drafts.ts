@@ -180,6 +180,29 @@ export function entryToRow(entry: Entry): TimesheetRow {
   };
 }
 
+/**
+ * The draft with its timesheet brought up to date with the saved entries of its
+ * period (after an import). Everything else on the invoice stays: number, dates,
+ * terms, texts, charges and lines edited by hand.
+ */
+export function refreshInvoiceDraft(draft: InvoiceDraft, profile: Profile, entries: Entry[]): InvoiceDraft {
+  const fresh = entries
+    .filter((e) => e.profileId === draft.profileId && inRange(e.date, draft.periodStart, draft.periodEnd))
+    .map((e) => {
+      const row = entryToRow(e);
+      const old = draft.timesheet.find((r) => r.entryId === e.id);
+      if (!old) return row;
+      return { ...row, id: old.id, ...(old.hoursEdited && Math.abs(old.hours - row.hours) < 0.001 ? { hoursEdited: true } : {}) };
+    });
+  // Rows typed only on the draft (old drafts) stay, unless an entry already covers them.
+  const draftOnly = draft.timesheet.filter(
+    (r) => !r.entryId && !fresh.some((f) => f.date === r.date && f.start.slice(0, 5) === r.start.slice(0, 5) && f.end.slice(0, 5) === r.end.slice(0, 5) && Math.abs(f.hours - r.hours) < 0.01),
+  );
+  const timesheet = [...fresh, ...draftOnly].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  const next = { ...draft, timesheet, updatedAt: Date.now() };
+  return next.linesManual ? next : { ...next, lines: linesForDraft(next, profile) };
+}
+
 /** The entry with the row's values, as saved back to the tracker. */
 export function rowToEntry(row: TimesheetRow, entry: Entry): Entry {
   return {

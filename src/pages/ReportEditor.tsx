@@ -1,6 +1,7 @@
 import { ArrowLeft, Download, FileDown, Info, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ImportButton } from '../components/ImportEntries';
 import { InvoiceEditor } from '../components/InvoiceEditor';
 import { OvertimeEditor } from '../components/OvertimeEditor';
 import { PalettePicker } from '../components/PalettePicker';
@@ -117,6 +118,7 @@ export function ReportEditor() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {draft.type === 'invoice' && <ImportButton draftId={draft.id} />}
             <Button onClick={() => (draft.edited ? setConfirmRegen(true) : regenerate())}>
               <RefreshCw size={16} aria-hidden="true" />
               {t('reports.regenerate')}

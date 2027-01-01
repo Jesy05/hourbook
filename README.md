@@ -79,6 +79,17 @@ Hours are `hours + minutes/60 + seconds/3600` and are kept at full precision; th
 - Both are built from one shared document model (`src/lib/invoice/document.ts`), and both load only when you download.
 - The **email text** uses the invoice number, service period, total with currency and due date. The app never sends email.
 
+### Uploading a corrected Excel
+
+Reports (or the "Upload corrected Excel" button on an invoice) reads an `.xlsx` or `.csv` with a table of hours: the exported Timesheet sheet, or any sheet with Date and Hours, or Date, Start and End, in English or Spanish. The flow for missing entries is: download the invoice as Excel, have it corrected (the page has instructions to copy for Claude), upload it, review, save, and download the PDF.
+
+- Rows are compared with the saved entries by date, times, hours and description, so uploading the same file twice adds nothing. The review shows what is new, what changed (old and new values), what is already saved and which rows could not be read.
+- Rows that overlap or look like a saved entry are left unticked for you to decide. Empty cells never erase a saved value, and entries missing from the file are listed but never deleted.
+- Invoices whose period includes the uploaded dates are updated and keep their number, dates, texts and hand-edited lines. Saving can be undone.
+- PDF files are not read: upload the Excel.
+
+The reading and comparing logic is in `src/lib/import/`.
+
 ## Run locally
 
 Requires Node.js 20 or newer.
@@ -144,6 +155,7 @@ src/
     calc.ts        pure calculation functions (tested)
     drafts.ts      builds report drafts from entries
     excel/         workbook builders for both reports
+    import/        reads uploaded Excel/CSV files and compares them with saved entries
     storage.ts     versioned localStorage access and backup validation
     store.tsx      app state and actions
     i18n.ts        Spanish and English dictionary

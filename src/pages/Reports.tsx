@@ -2,6 +2,7 @@ import { format, parseISO } from 'date-fns';
 import { FilePlus2, FileSpreadsheet, FolderOpen, Receipt, Trash2, TrendingUp } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ImportCard } from '../components/ImportEntries';
 import { Button, Card, ConfirmDialog, EmptyState, Field, IconButton, Select, TextInput } from '../components/ui';
 import { templateName } from '../lib/defaults';
 import { generateInvoiceDraft, generateOvertimeDraft, monthRange } from '../lib/drafts';
@@ -228,6 +229,8 @@ export function Reports() {
           </form>
         </Card>
       )}
+
+      <ImportCard />
 
       <Card title={t('reports.drafts')} icon={<FolderOpen size={20} />}>
         {drafts.length === 0 ? (
